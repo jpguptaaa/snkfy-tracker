@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNKFY — Weekly Warehouse Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:#f4f4f7; --surface:#fff; --surface2:#f0f0f4; --border:#e2e2ea; --border2:#d0d0dc;
+  --text:#111118; --muted:#888898; --muted2:#b8b8c8;
+  --accent:#2020ff; --red:#e03030; --orange:#e07020; --green:#1a9e5c; --yellow:#c8a000;
+  --font:'Poppins',sans-serif; --mono:'DM Mono',monospace;
+  --radius:10px; --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;}
+
+/* HEADER */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:20px 36px;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;
+  position:sticky;top:0;z-index:100;box-shadow:0 1px 0 var(--border),0 2px 8px rgba(0,0,0,.04);}
+.brand{display:flex;align-items:center;gap:12px;}
+.brand-icon{width:34px;height:34px;background:var(--text);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;}
+.brand-text h1{font-size:15px;font-weight:700;letter-spacing:-.2px;}
+.brand-text p{font-size:11px;color:var(--muted);font-weight:500;}
+.header-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.btn{padding:8px 16px;border-radius:7px;font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .15s;}
+.btn-primary{background:var(--text);color:#fff;} .btn-primary:hover{opacity:.83;}
+.btn-outline{background:none;border:1px solid var(--border2);color:var(--text);} .btn-outline:hover{background:var(--surface2);}
+.btn-green{background:var(--green);color:#fff;} .btn-green:hover{opacity:.85;}
+.btn-sm{padding:6px 12px;font-size:11px;}
+
+/* TABS */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);background:var(--surface);padding:0 36px;}
+.tab{padding:12px 20px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;white-space:nowrap;}
+.tab.active{color:var(--text);border-bottom-color:var(--text);}
+.tab:hover:not(.active){color:var(--text);}
+
+/* MAIN */
+main{padding:24px 36px 60px;max-width:1400px;display:flex;flex-direction:column;gap:20px;}
+
+/* ALERTS */
+.alert-strip{background:#fffbf0;border:1px solid #f0cc80;border-radius:var(--radius);
+  padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.alert-item{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
+  padding:3px 10px;border-radius:20px;}
+.alert-item.crit{background:#ffeaea;color:var(--red);}
+.alert-item.warn{background:#fff3e0;color:var(--orange);}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;box-shadow:var(--shadow);}
+.kpi-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin-bottom:4px;}
+.kpi-value{font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.1;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);}
+.card-header{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+.card-header h2{font-size:14px;font-weight:700;}
+.card-header p{font-size:11px;color:var(--muted);}
+
+/* UPLOAD ZONE */
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:700px){.upload-grid{grid-template-columns:1fr;}}
+
+.upload-zone{border:2px dashed var(--border2);border-radius:var(--radius);padding:32px 24px;
+  text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--surface2);}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:#f0f0ff;}
+.upload-zone.done{border-color:var(--green);background:#f0fdf6;border-style:solid;}
+.upload-zone.err{border-color:var(--red);background:#fff8f8;border-style:solid;}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.upload-icon{font-size:28px;margin-bottom:10px;}
+.upload-title{font-size:13px;font-weight:700;margin-bottom:4px;}
+.upload-sub{font-size:11px;color:var(--muted);}
+.upload-badge{display:inline-block;margin-top:8px;font-size:10px;font-weight:600;
+  padding:3px 10px;border-radius:20px;letter-spacing:.5px;}
+.upload-badge.required{background:#fff3e0;color:var(--orange);}
+.upload-badge.optional{background:#f0f0ff;color:var(--accent);}
+
+.parse-result{margin-top:12px;font-size:12px;font-weight:600;}
+.parse-result.ok{color:var(--green);}
+.parse-result.err{color:var(--red);}
+
+.parse-btn{width:100%;margin-top:16px;padding:12px;}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;min-width:780px;}
+thead{background:var(--surface2);}
+th{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);
+  padding:12px 16px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+th.r{text-align:right;}
+td{padding:12px 16px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr.erow:hover td{background:var(--surface2);}
+.mono{font-family:var(--mono);font-size:12px;}
+.tr{text-align:right;}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;}
+.badge.critical{background:#ffeaea;color:var(--red);}
+.badge.low{background:#fff3e0;color:var(--orange);}
+.badge.ok{background:#e6f9f0;color:var(--green);}
+.badge.over{background:#fffae0;color:var(--yellow);}
+.badge.watch{background:#eeeeff;color:var(--accent);}
+
+/* BAR */
+.bar-wrap{display:flex;align-items:center;gap:8px;min-width:100px;}
+.bar-track{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;}
+.bar-val{font-family:var(--mono);font-size:11px;min-width:30px;text-align:right;color:var(--muted);}
+.trend-up{color:var(--green);font-size:11px;font-weight:700;}
+.trend-down{color:var(--red);font-size:11px;font-weight:700;}
+.trend-flat{color:var(--muted);font-size:11px;}
+
+/* WAREHOUSE NAME */
+.wh-name{font-weight:600;font-size:13px;}
+.wh-sub{font-size:11px;color:var(--muted);margin-top:1px;}
+
+/* CHART */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:800px){.chart-grid{grid-template-columns:1fr;}}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);}
+.chart-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;}
+
+/* HISTORY */
+.del-btn{background:none;border:none;cursor:pointer;color:var(--muted2);font-size:13px;padding:2px 6px;border-radius:4px;transition:all .15s;}
+.del-btn:hover{background:#ffeaea;color:var(--red);}
+.empty{text-align:center;padding:48px 24px;color:var(--muted);}
+.empty .ico{font-size:32px;margin-bottom:10px;}
+
+/* GUIDE */
+.guide-row{display:flex;gap:14px;padding:16px 22px;border-bottom:1px solid var(--border);align-items:flex-start;flex-wrap:wrap;}
+.guide-row:last-child{border-bottom:none;}
+.gr-status{min-width:140px;font-weight:700;font-size:13px;}
+.gr-days{font-family:var(--mono);font-size:12px;min-width:70px;color:var(--muted);}
+.gr-action{font-size:12px;color:#555;flex:1;line-height:1.7;}
+
+/* WEEK SELECTOR */
+.week-pick{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;}
+.week-pick input[type=date]{border:none;background:none;font-family:var(--font);font-size:12px;font-weight:600;color:var(--text);outline:none;cursor:pointer;}
+
+/* FIELD */
+.field{display:flex;flex-direction:column;gap:5px;}
+.field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;}
+.field input,.field select{padding:9px 12px;border:1.5px solid var(--border);border-radius:7px;font-family:var(--font);font-size:13px;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s;}
+.field input:focus,.field select:focus{border-color:var(--accent);background:#fff;}
+.field input[type=number]{font-family:var(--mono);}
+
+@media(max-width:700px){header,main,div.tabs{padding-left:16px;padding-right:16px;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">S</div>
+    <div class="brand-text">
+      <h1>Warehouse Tracker</h1>
+      <p>SNKFY · Blinkit · Auto-import from reports</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="syncStatus" style="font-size:11px;font-weight:600;transition:color .3s"></span>
+    <button class="btn btn-outline btn-sm" onclick="showTab('upload')">⬆ Upload Reports</button>
+    <button class="btn btn-outline btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+    <button class="btn btn-primary btn-sm" onclick="showTab('dashboard')">Dashboard</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" id="tab-dashboard" onclick="showTab('dashboard')">Dashboard</div>
+  <div class="tab" id="tab-upload" onclick="showTab('upload')">⬆ Upload Reports</div>
+  <div class="tab" id="tab-history" onclick="showTab('history')">History</div>
+  <div class="tab" id="tab-inventory" onclick="showTab('inventory')">📦 My Inventory</div>
+  <div class="tab" id="tab-storage" onclick="showTab('storage')">💰 Storage Costs</div>
+  <div class="tab" id="tab-guide" onclick="showTab('guide')">Decision Guide</div>
+</div>
+
+<main>
+
+<!-- ═══════════════ DASHBOARD ═══════════════ -->
+<div id="pane-dashboard">
+  <div id="alertEl"></div>
+
+  <div class="kpi-row" id="kpiRow">
+    <div class="kpi"><div class="kpi-label">Warehouses</div><div class="kpi-value" id="kTotal">—</div><div class="kpi-sub">active</div></div>
+    <div class="kpi"><div class="kpi-label">Critical</div><div class="kpi-value" id="kCrit" style="color:var(--red)">—</div><div class="kpi-sub">under 7d cover</div></div>
+    <div class="kpi"><div class="kpi-label">Overstocked</div><div class="kpi-value" id="kOver" style="color:var(--yellow)">—</div><div class="kpi-sub">over 30d cover</div></div>
+    <div class="kpi"><div class="kpi-label">Total Stock</div><div class="kpi-value" id="kStock">—</div><div class="kpi-sub">units total</div></div>
+    <div class="kpi"><div class="kpi-label">Sold (7d)</div><div class="kpi-value" id="kSold">—</div><div class="kpi-sub">last 7 days</div></div>
+    <div class="kpi"><div class="kpi-label">Need Restock</div><div class="kpi-value" id="kNeed">—</div><div class="kpi-sub">sites &lt;12d cover</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Warehouse Status</h2><p id="dashSub">Latest snapshot per warehouse</p></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Warehouse</th>
+          <th class="r">Stock</th>
+          <th class="r">Sold 7d</th>
+          <th class="r">Daily Rate</th>
+          <th>Days Cover</th>
+          <th>Status</th>
+          <th class="r">Recommendation</th>
+        </tr></thead>
+        <tbody id="dashBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Days Cover — All Warehouses</div>
+      <canvas id="coverChart" style="max-height:260px"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Weekly Units Sold Trend</div>
+      <canvas id="trendChart" style="max-height:260px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ UPLOAD ═══════════════ -->
+<div id="pane-upload" style="display:none">
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2>Upload Weekly Reports</h2>
+        <p>Upload the two files you download from Blinkit Seller Hub every Monday</p>
+      </div>
+      <div class="week-pick">
+        <span style="font-size:11px;color:var(--muted);font-weight:600">Week ending</span>
+        <input type="date" id="weekDate">
+      </div>
+    </div>
+
+    <div style="padding:22px">
+      <div class="upload-grid">
+
+        <!-- Inventory Upload -->
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:8px">1. Inventory Report</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+            From Blinkit Seller Hub → <strong>Inventory → Stock on Hand</strong> → Export<br>
+            File name usually: <code style="background:var(--surface2);padding:1px 5px;border-radius:3px;font-family:var(--mono)">InventoryData.xlsx</code>
+          </div>
+          <div class="upload-zone" id="invZone" ondragover="dragOver(event,'invZone')" ondragleave="dragLeave(event,'invZone')" ondrop="dropFile(event,'invZone','inv')">
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFile(this,'inv')">
+            <div class="upload-icon">📦</div>
+            <div class="upload-title">Stock on Hand export</div>
+            <div class="upload-sub">Drag & drop or click to browse</div>
+            <div class="upload-badge required">Required</div>
+            <div class="parse-result" id="invResult"></div>
+          </div>
+          <div style="margin-top:12px;background:var(--surface2);border-radius:8px;padding:12px 14px;font-size:11px;color:var(--muted);line-height:1.7">
+            📋 We extract: <strong>Warehouse name, Total sellable stock, Units sold (last 7 days), Incoming inventory</strong>
+          </div>
+        </div>
+
+        <!-- Sales Upload -->
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:8px">2. Sales Report <span style="font-size:10px;font-weight:500;color:var(--muted)">(optional — for supply city detail)</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+            From Blinkit Seller Hub → <strong>Reports → Sales Report</strong> → Last 7 days<br>
+            File name usually: <code style="background:var(--surface2);padding:1px 5px;border-radius:3px;font-family:var(--mono)">sales-report-last-7d-*.xlsx</code>
+          </div>
+          <div class="upload-zone" id="salesZone" ondragover="dragOver(event,'salesZone')" ondragleave="dragLeave(event,'salesZone')" ondrop="dropFile(event,'salesZone','sales')">
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFile(this,'sales')">
+            <div class="upload-icon">📊</div>
+            <div class="upload-title">Sales Report (7-day)</div>
+            <div class="upload-sub">Drag & drop or click to browse</div>
+            <div class="upload-badge optional">Optional</div>
+            <div class="parse-result" id="salesResult"></div>
+          </div>
+          <div style="margin-top:12px;background:var(--surface2);border-radius:8px;padding:12px 14px;font-size:11px;color:var(--muted);line-height:1.7">
+            📋 We extract: <strong>Units sold per Supply City</strong> (cross-checks inventory data)
+          </div>
+        </div>
+      </div>
+
+      <!-- PREVIEW -->
+      <div id="previewSection" style="display:none;margin-top:24px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">Preview — Data to be imported</div>
+        <div class="table-wrap" style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
+          <table>
+            <thead><tr>
+              <th>Warehouse</th>
+              <th class="r">Current Stock</th>
+              <th class="r">Incoming</th>
+              <th class="r">Sold (7d)</th>
+              <th class="r">Daily Rate</th>
+              <th class="r">Days Cover</th>
+              <th>Status</th>
+            </tr></thead>
+            <tbody id="previewBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:16px;align-items:center">
+          <button class="btn btn-green" onclick="confirmImport()">✓ Import This Week's Data</button>
+          <button class="btn btn-outline" onclick="cancelPreview()">Cancel</button>
+          <span id="importMsg" style="font-size:12px;color:var(--green);font-weight:600;opacity:0;transition:opacity .3s"></span>
+        </div>
+      </div>
+
+      <!-- HOW TO DOWNLOAD GUIDE -->
+      <div style="margin-top:28px;border-top:1px solid var(--border);padding-top:22px">
+        <div style="font-size:12px;font-weight:700;margin-bottom:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px">How to download these files from Blinkit</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div style="background:var(--surface2);border-radius:8px;padding:16px;font-size:12px;line-height:1.8">
+            <div style="font-weight:700;margin-bottom:8px">📦 Inventory File</div>
+            1. Go to Blinkit Seller Hub<br>
+            2. Click <strong>Inventory</strong> in sidebar<br>
+            3. Select <strong>Stock on Hand</strong><br>
+            4. Click <strong>Export</strong> (top right)<br>
+            5. Download the <code style="background:#e8e8f0;padding:1px 4px;border-radius:3px">.xlsx</code> file
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:16px;font-size:12px;line-height:1.8">
+            <div style="font-weight:700;margin-bottom:8px">📊 Sales Report</div>
+            1. Go to Blinkit Seller Hub<br>
+            2. Click <strong>Reports</strong> in sidebar<br>
+            3. Select <strong>Sales Report</strong><br>
+            4. Set date range to <strong>last 7 days</strong><br>
+            5. Click <strong>Download</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ HISTORY ═══════════════ -->
+<div id="pane-history" style="display:none">
+  <div class="card">
+    <div class="card-header">
+      <div><h2>All Weekly Snapshots</h2><p id="histCount">—</p></div>
+      <button class="btn btn-outline btn-sm" onclick="clearAllData()">Clear All Data</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Week</th><th>Warehouse</th>
+          <th class="r">Stock</th><th class="r">Sold 7d</th><th class="r">Incoming</th>
+          <th>Days Cover</th><th>Notes</th><th></th>
+        </tr></thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ STORAGE COSTS ═══════════════ -->
+<div id="pane-storage" style="display:none">
+
+  <!-- KPI row -->
+  <div class="kpi-row" id="storKpiRow">
+    <div class="kpi"><div class="kpi-label">This Cycle (est.)</div><div class="kpi-value" id="skCycle" style="color:var(--red)">—</div><div class="kpi-sub">ageing charges</div></div>
+    <div class="kpi"><div class="kpi-label">0–30d Units</div><div class="kpi-value" id="skFresh" style="color:var(--green)">—</div><div class="kpi-sub">cheap bracket</div></div>
+    <div class="kpi"><div class="kpi-label">31–60d Units</div><div class="kpi-value" id="skMid" style="color:var(--yellow)">—</div><div class="kpi-sub">₹1.25/unit/day</div></div>
+    <div class="kpi"><div class="kpi-label">60d+ Units</div><div class="kpi-value" id="skOld" style="color:var(--red)">—</div><div class="kpi-sub">₹1.50/unit/day</div></div>
+    <div class="kpi"><div class="kpi-label">Projected (15d)</div><div class="kpi-value" id="skProj">—</div><div class="kpi-sub">if no replenishment</div></div>
+    <div class="kpi"><div class="kpi-label">Savings Available</div><div class="kpi-value" id="skSave" style="color:var(--green)">—</div><div class="kpi-sub">by fixing overstock</div></div>
+  </div>
+
+  <!-- Historical actuals -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Historical Storage Costs — Actual from Reports</h2><p>Jan 1 – Feb 15, 2026 · From your Blinkit ageing + inwarding sheets</p></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Cycle</th>
+          <th class="r">Ageing (₹)</th>
+          <th class="r">0–30d (₹)</th>
+          <th class="r">31–60d (₹)</th>
+          <th class="r">60d+ (₹)</th>
+          <th class="r">Inwarding (₹)</th>
+          <th class="r">Total (₹)</th>
+          <th class="r">% of Payout</th>
+          <th>Trend</th>
+        </tr></thead>
+        <tbody id="storHistBody"></tbody>
+        <tfoot id="storHistFoot" style="background:var(--surface2);font-weight:700"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Per warehouse current estimate -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Current Estimated Storage Cost per Warehouse</h2><p>Based on latest stock snapshot · assumes all current stock is in 0–30d bracket</p></div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted)">
+        Cycle length:
+        <select id="cycleDays" onchange="renderStorage()" style="padding:4px 8px;border:1px solid var(--border);border-radius:5px;font-family:var(--font);font-size:11px;background:var(--bg)">
+          <option value="15" selected>15 days</option>
+          <option value="30">30 days</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Warehouse</th>
+          <th class="r">Current Stock</th>
+          <th class="r">Days Cover</th>
+          <th class="r">Est. Days in 0–30d</th>
+          <th class="r">Est. Days in 31–60d</th>
+          <th class="r">Storage Cost (₹)</th>
+          <th class="r">Cost/Unit/Day</th>
+          <th>Risk</th>
+        </tr></thead>
+        <tbody id="storWhBody"></tbody>
+        <tfoot id="storWhFoot" style="background:var(--surface2);font-weight:700"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Storage Cost Trend — Actual (₹)</div>
+      <canvas id="storTrendChart" style="max-height:260px"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Cost Breakdown — Ageing Brackets</div>
+      <canvas id="storSlabChart" style="max-height:260px"></canvas>
+    </div>
+  </div>
+
+  <!-- Log storage entry -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Log Actual Storage Cost</h2><p>Enter figures from your Blinkit payout report each cycle</p></div>
+    </div>
+    <div style="padding:20px 22px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px">
+        <div class="field"><label>Cycle / Week Date</label><input type="date" id="sf_date"></div>
+        <div class="field"><label>Ageing Charge (₹)</label><input type="number" id="sf_ageing" placeholder="e.g. 9271"></div>
+        <div class="field"><label>  0–30d Portion (₹)</label><input type="number" id="sf_s030" placeholder="e.g. 9104"></div>
+        <div class="field"><label>31–60d Portion (₹)</label><input type="number" id="sf_s3160" placeholder="e.g. 146"></div>
+        <div class="field"><label>60d+ Portion (₹)</label><input type="number" id="sf_s60" placeholder="e.g. 21"></div>
+        <div class="field"><label>Inwarding Fee (₹)</label><input type="number" id="sf_inward" placeholder="e.g. 5570"></div>
+        <div class="field"><label>Net Payout (₹)</label><input type="number" id="sf_payout" placeholder="e.g. 114307"></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;align-items:center">
+        <button class="btn btn-primary" onclick="saveStorEntry()">Save</button>
+        <span id="sf_msg" style="font-size:12px;color:var(--green);font-weight:600;opacity:0;transition:opacity .3s"></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ MY INVENTORY ═══════════════ -->
+<div id="pane-inventory" style="display:none">
+
+  <!-- Top KPIs -->
+  <div class="kpi-row" id="invKpiRow">
+    <div class="kpi" style="border-top:3px solid var(--accent)">
+      <div class="kpi-label">Home Stock</div>
+      <div class="kpi-value" id="ik_home">—</div>
+      <div class="kpi-sub">finished kits at your place</div>
+    </div>
+    <div class="kpi" id="ik_days_card">
+      <div class="kpi-label">Days of Stock</div>
+      <div class="kpi-value" id="ik_days">—</div>
+      <div class="kpi-sub">at current sell rate</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Can Assemble Now</div>
+      <div class="kpi-value" id="ik_assemble" style="color:var(--green)">—</div>
+      <div class="kpi-sub">from components on hand</div>
+    </div>
+    <div class="kpi" id="ik_reorder_card">
+      <div class="kpi-label">Reorder In</div>
+      <div class="kpi-value" id="ik_reorder">—</div>
+      <div class="kpi-sub">days until you must order</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Daily Sell Rate</div>
+      <div class="kpi-value" id="ik_rate">—</div>
+      <div class="kpi-sub">units/day (Blinkit)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Total Pipeline</div>
+      <div class="kpi-value" id="ik_pipeline">—</div>
+      <div class="kpi-sub">home + Blinkit combined</div>
+    </div>
+  </div>
+
+  <!-- ALERT -->
+  <div id="invAlertEl"></div>
+
+  <!-- Update home stock -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Update Home Stock</h2><p>Keep this current — update whenever you finish an assembly run or dispatch to Blinkit</p></div>
+    </div>
+    <div style="padding:20px 22px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field">
+        <label>Finished Kits at Home</label>
+        <input type="number" id="inv_home" min="0" placeholder="e.g. 600" style="width:140px">
+      </div>
+      <div class="field">
+        <label>Can Assemble (components ready)</label>
+        <input type="number" id="inv_assemble" min="0" placeholder="e.g. 500" style="width:140px">
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="inv_date" style="width:160px">
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <input type="text" id="inv_notes" placeholder="e.g. just assembled 200 kits" style="width:220px">
+      </div>
+      <button class="btn btn-primary" onclick="saveInvSnap()">Update</button>
+      <span id="inv_msg" style="font-size:12px;color:var(--green);font-weight:600;opacity:0;transition:opacity .3s">✓ Saved</span>
+    </div>
+  </div>
+
+  <!-- COMPONENT STATUS -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Component Reorder Status</h2><p>Based on current home stock and sell rate — tells you exactly when to order each component</p></div>
+      <div style="font-size:11px;color:var(--muted)">Sell rate: <span id="compRateLabel" style="font-weight:700;color:var(--text)">—</span> kits/day</div>
+    </div>
+    <div class="table-wrap">
+      <table id="compTable">
+        <thead><tr>
+          <th>Component</th>
+          <th>Per Kit</th>
+          <th>Supplier</th>
+          <th class="r">Lead Time</th>
+          <th class="r">Order Qty</th>
+          <th class="r">Reorder Point</th>
+          <th class="r">Stock on Hand</th>
+          <th class="r">Days Until Order</th>
+          <th>Status</th>
+        </tr></thead>
+        <tbody id="compBody"></tbody>
+      </table>
+    </div>
+    <div style="padding:16px 22px;background:var(--surface2);border-top:1px solid var(--border);font-size:12px;color:var(--muted)">
+      💡 <strong>Reorder Point</strong> = Lead time (days) × daily sell rate. When your home stock hits this number, place the order immediately so components arrive before you run out.
+    </div>
+  </div>
+
+  <!-- VISUAL TIMELINE -->
+  <div class="card">
+    <div class="card-header"><div><h2>Stock Timeline</h2><p>What happens to your home stock over the next 30 days</p></div></div>
+    <div style="padding:22px">
+      <canvas id="invTimelineChart" style="max-height:280px"></canvas>
+    </div>
+    <div id="timelineEvents" style="padding:0 22px 20px;display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+
+  <!-- COMPONENT STOCK UPDATE -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Update Component Stock</h2><p>Update when you receive a delivery or use components for assembly</p></div>
+    </div>
+    <div style="padding:20px 22px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px" id="compUpdateGrid"></div>
+      <div style="display:flex;gap:10px;margin-top:16px;align-items:center">
+        <button class="btn btn-primary" onclick="saveCompStock()">Update Components</button>
+        <span id="comp_msg" style="font-size:12px;color:var(--green);font-weight:600;opacity:0;transition:opacity .3s">✓ Saved</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDER HISTORY -->
+  <div class="card">
+    <div class="card-header">
+      <div><h2>Order & Assembly Log</h2><p id="invHistCount">—</p></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Date</th><th>Type</th><th>Detail</th>
+          <th class="r">Home Stock After</th><th>Notes</th><th></th>
+        </tr></thead>
+        <tbody id="invHistBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ GUIDE ═══════════════ -->
+<div id="pane-guide" style="display:none">
+  <div class="card">
+    <div class="card-header"><div><h2>Replenishment Decision Rules</h2><p>Use every Monday after uploading reports</p></div></div>
+    <div class="guide-row" style="background:#fff8f8">
+      <div class="gr-status" style="color:var(--red)">🔴 Critical</div>
+      <div class="gr-days">&lt; 7 days</div>
+      <div class="gr-action">Send stock <strong>today</strong>. Formula: (daily rate × 18) − current stock = units to send. One B2B shipment, this warehouse first. Don't wait.</div>
+    </div>
+    <div class="guide-row">
+      <div class="gr-status" style="color:var(--orange)">🟡 Low</div>
+      <div class="gr-days">7–12 days</div>
+      <div class="gr-action">Plan dispatch within 3–4 days. Send (daily rate × 18) − current stock units. Combine with nearby warehouses in one courier to save ₹1,000 shipment cost.</div>
+    </div>
+    <div class="guide-row" style="background:#f0fdf6">
+      <div class="gr-status" style="color:var(--green)">✅ Good</div>
+      <div class="gr-days">12–20 days</div>
+      <div class="gr-action">No action needed. Check again next week. If daily rate is trending up fast (&gt;5/day), flag for early replenishment next cycle.</div>
+    </div>
+    <div class="guide-row">
+      <div class="gr-status" style="color:var(--yellow)">⚠ Watch</div>
+      <div class="gr-days">20–30 days</div>
+      <div class="gr-action">Above target. Do <strong>not</strong> replenish. Consider a small price push on Blinkit for this location to clear stock before it crosses 30d ageing threshold.</div>
+    </div>
+    <div class="guide-row" style="background:#fffae0">
+      <div class="gr-status" style="color:#b07000">🚫 Overstock</div>
+      <div class="gr-days">&gt; 30 days</div>
+      <div class="gr-action"><strong>Do not send anything.</strong> For 60d+ stock, drop price by ₹20–30 to flush. For zero-velocity sites, raise a recall request on Blinkit portal immediately — every extra day costs ₹1.25–1.50/unit.</div>
+    </div>
+    <div style="padding:18px 22px;background:var(--surface2);border-top:1px solid var(--border)">
+      <div style="font-size:11px;font-weight:700;margin-bottom:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px">Blinkit Storage Cost Brackets</div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;font-size:12px">
+        <span>🟢 0–30d: <strong>₹1.00/unit/day</strong></span>
+        <span>🟡 31–60d: <strong>₹1.25/unit/day</strong></span>
+        <span>🔴 60d+: <strong>₹1.50/unit/day</strong></span>
+        <span>📦 Inwarding: <strong>₹5/unit</strong></span>
+        <span>🚚 B2B Courier: <strong>~₹1,000/shipment</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ─── XLSX PARSING ────────────────────────────────────────────────────
+let parsedInv = null, parsedSales = null;
+
+function readXLSX(file, cb) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      cb(null, wb);
+    } catch(err) { cb(err); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseInventory(wb) {
+  // Find 'Stock On Hand' sheet
+  const sheetName = wb.SheetNames.find(s => s.toLowerCase().includes('stock')) || wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+  // Find header row containing 'Warehouse Facility Name'
+  let headerRow = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i].some(c => String(c).includes('Warehouse Facility Name'))) { headerRow = i; break; }
+  }
+  if (headerRow === -1) throw new Error('Could not find Warehouse Facility Name column');
+
+  const headers = raw[headerRow].map(h => String(h).trim());
+  const idxName    = headers.findIndex(h => h === 'Warehouse Facility Name');
+  const idxSell    = headers.findIndex(h => h === 'Total sellable');
+  const idxInc     = headers.findIndex(h => h === 'Incoming scheduled inventory');
+  const idx7d      = headers.findIndex(h => h === 'Last 7 days');
+
+  if (idxName === -1 || idxSell === -1) throw new Error('Missing required columns');
+
+  const results = [];
+  for (let i = headerRow + 1; i < raw.length; i++) {
+    const row = raw[i];
+    const name = String(row[idxName] || '').trim();
+    if (!name || name === 'Warehouse Facility Name') continue;
+    const stock    = parseInt(row[idxSell]) || 0;
+    const incoming = parseInt(row[idxInc])  || 0;
+    const sold7    = parseInt(row[idx7d])   || 0;
+    results.push({ warehouse: name, stock, incoming, sold7 });
+  }
+  return results;
+}
+
+function parseSales(wb) {
+  const sheetName = wb.SheetNames.find(s => s.toLowerCase().includes('sales')) || wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const raw = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+  let headerRow = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i].some(c => String(c) === 'Supply City' || String(c) === 'Supply State')) { headerRow = i; break; }
+  }
+  if (headerRow === -1) return null;
+
+  const headers = raw[headerRow].map(h => String(h).trim());
+  const idxCity = headers.findIndex(h => h === 'Supply City');
+  const idxQty  = headers.findIndex(h => h === 'Quantity');
+  const idxStatus = headers.findIndex(h => h === 'Order Status');
+
+  const cityMap = {};
+  for (let i = headerRow + 1; i < raw.length; i++) {
+    const row = raw[i];
+    if (idxStatus !== -1 && String(row[idxStatus]).toUpperCase() !== 'DELIVERED') continue;
+    const city = String(row[idxCity] || '').trim();
+    const qty  = parseInt(row[idxQty]) || 1;
+    if (city) cityMap[city] = (cityMap[city] || 0) + qty;
+  }
+  return cityMap;
+}
+
+function handleFile(input, type) {
+  const file = input.files[0];
+  if (!file) return;
+  readXLSX(file, (err, wb) => {
+    if (type === 'inv') {
+      const zone = document.getElementById('invZone');
+      const res  = document.getElementById('invResult');
+      if (err) {
+        zone.className = 'upload-zone err';
+        res.className = 'parse-result err';
+        res.textContent = '✕ Could not read file';
+        return;
+      }
+      try {
+        parsedInv = parseInventory(wb);
+        zone.className = 'upload-zone done';
+        res.className = 'parse-result ok';
+        res.textContent = `✓ ${parsedInv.length} warehouses found`;
+        tryShowPreview();
+      } catch(e) {
+        zone.className = 'upload-zone err';
+        res.className = 'parse-result err';
+        res.textContent = '✕ ' + e.message;
+      }
+    } else {
+      const zone = document.getElementById('salesZone');
+      const res  = document.getElementById('salesResult');
+      if (err) { zone.className = 'upload-zone err'; res.className='parse-result err'; res.textContent='✕ Could not read'; return; }
+      try {
+        parsedSales = parseSales(wb);
+        zone.className = 'upload-zone done';
+        res.className = 'parse-result ok';
+        const total = Object.values(parsedSales||{}).reduce((a,b)=>a+b,0);
+        res.textContent = `✓ ${total} units across ${Object.keys(parsedSales||{}).length} cities`;
+        tryShowPreview();
+      } catch(e) {
+        zone.className = 'upload-zone err';
+        res.className = 'parse-result err';
+        res.textContent = '✕ ' + e.message;
+      }
+    }
+  });
+}
+
+function tryShowPreview() {
+  if (!parsedInv) return;
+  const previewSection = document.getElementById('previewSection');
+  previewSection.style.display = 'block';
+
+  const tbody = document.getElementById('previewBody');
+  tbody.innerHTML = parsedInv.map(w => {
+    const rate = w.sold7 / 7;
+    const days = rate > 0 ? w.stock / rate : (w.stock > 0 ? 999 : 0);
+    const st = statusOf(days);
+    const capDays = Math.min(days, 40);
+    const barW = Math.min(100, (capDays/35)*100);
+    const barCol = barColor(st.cls);
+    return `<tr class="erow">
+      <td><div class="wh-name">${w.warehouse}</div></td>
+      <td class="mono tr">${w.stock}</td>
+      <td class="mono tr" style="color:${w.incoming>0?'var(--accent)':'var(--muted)'}">${w.incoming||'—'}</td>
+      <td class="mono tr">${w.sold7}</td>
+      <td class="mono tr">${rate>0?rate.toFixed(1):'—'}</td>
+      <td class="mono tr">${days===999?'∞':days===0?'0':Math.round(days)+'d'}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function confirmImport() {
+  if (!parsedInv) return;
+  const date = document.getElementById('weekDate').value || new Date().toISOString().split('T')[0];
+  // Remove existing entries for this date before adding new ones
+  entries = entries.filter(e => e.date !== date);
+  parsedInv.forEach(w => {
+    entries.push({ date, warehouse: w.warehouse, stock: w.stock, sold: w.sold7, incoming: w.incoming, notes: '' });
+  });
+  save().then(() => {
+    render();
+    const msg = document.getElementById('importMsg');
+    msg.textContent = `✓ ${parsedInv.length} warehouses imported for ${date}`;
+    msg.style.opacity = '1';
+    setTimeout(() => { msg.style.opacity='0'; }, 3000);
+    parsedInv = null; parsedSales = null;
+    document.getElementById('invZone').className = 'upload-zone';
+    document.getElementById('salesZone').className = 'upload-zone';
+    document.getElementById('invResult').textContent = '';
+    document.getElementById('salesResult').textContent = '';
+    document.getElementById('previewSection').style.display = 'none';
+    setTimeout(() => showTab('dashboard'), 1200);
+  });
+}
+
+function cancelPreview() {
+  parsedInv = null; parsedSales = null;
+  document.getElementById('invZone').className = 'upload-zone';
+  document.getElementById('salesZone').className = 'upload-zone';
+  document.getElementById('invResult').textContent = '';
+  document.getElementById('salesResult').textContent = '';
+  document.getElementById('previewSection').style.display = 'none';
+}
+
+function dragOver(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
+function dragLeave(e, id) { document.getElementById(id).classList.remove('drag'); }
+function dropFile(e, id, type) {
+  e.preventDefault();
+  document.getElementById(id).classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const fakeInput = { files: [file] };
+  handleFile(fakeInput, type);
+}
+
+// ─── GOOGLE SHEETS BACKEND ───────────────────────────────────────────
+const GS_URL = 'https://script.google.com/macros/s/AKfycby7KY0XxHNOviaTFv-6Y5ba9XyRih0qQWwYitY2VFkZ1A5ETuW8MudRrKQnqDjjzlpOOw/exec';
+
+let entries = [];
+let _saving = false;
+
+const SEED = [
+  {date:'2026-03-01',warehouse:'Noida N1 - Feeder',           stock:428,sold:85, incoming:0,  notes:'Overstock — skip 2 cycles'},
+  {date:'2026-03-01',warehouse:'Farukhnagar - SR',             stock:165,sold:88, incoming:0,  notes:'Good cover'},
+  {date:'2026-03-01',warehouse:'Bengaluru B3',                 stock:124,sold:72, incoming:227,notes:'227 units incoming'},
+  {date:'2026-03-01',warehouse:'Pune P2 - Feeder',             stock:218,sold:22, incoming:0,  notes:'Overstock — do not send'},
+  {date:'2026-03-01',warehouse:'Mumbai M10 - Feeder',          stock:173,sold:31, incoming:0,  notes:'Monitor recovery'},
+  {date:'2026-03-01',warehouse:'Kolkata K4 - Feeder',          stock:89, sold:17, incoming:0,  notes:'Above target'},
+  {date:'2026-03-01',warehouse:'Faridabad - Feeder',           stock:93, sold:23, incoming:91, notes:'91 incoming'},
+  {date:'2026-03-01',warehouse:'Kundli Feeder',                stock:66, sold:13, incoming:0,  notes:'Overstock'},
+  {date:'2026-03-01',warehouse:'Ahmedabad A2 - Feeder',        stock:25, sold:19, incoming:0,  notes:'Small top-up needed'},
+  {date:'2026-03-01',warehouse:'Hyderabad H3 - Feeder',        stock:11, sold:12, incoming:0,  notes:'URGENT — send 28 units today'},
+  {date:'2026-03-01',warehouse:'Rajpura R2 - Feeder Warehouse',stock:17, sold:17, incoming:0,  notes:'Low — needs top-up'},
+  {date:'2026-03-01',warehouse:'Chennai C5 - Feeder',          stock:10, sold:3,  incoming:0,  notes:'Skip for now'},
+  {date:'2026-03-01',warehouse:'Ludhiana L2 - Feeder',         stock:2,  sold:0,  incoming:0,  notes:'Zero velocity'},
+];
+
+function setStatus(msg, color) {
+  const el = document.getElementById('syncStatus');
+  if (el) { el.textContent = msg; el.style.color = color || 'var(--muted)'; }
+}
+
+async function load() {
+  setStatus('⟳ Loading from Google Sheets…', 'var(--accent)');
+  try {
+    const res = await fetch(GS_URL + '?action=read');
+    const data = await res.json();
+    if (data.entries && data.entries.length > 0) {
+      entries = data.entries.map(e => ({
+        date: e.date || '',
+        warehouse: e.warehouse || '',
+        stock: parseInt(e.stock) || 0,
+        sold: parseInt(e.sold) || 0,
+        incoming: parseInt(e.incoming) || 0,
+        notes: e.notes || ''
+      }));
+      setStatus('✓ Synced from Google Sheets', 'var(--green)');
+    } else {
+      // First time — seed with baseline data
+      entries = [...SEED];
+      await save();
+      setStatus('✓ Initialised with baseline data', 'var(--green)');
+    }
+  } catch(e) {
+    entries = [...SEED];
+    setStatus('⚠ Offline — showing cached data', 'var(--orange)');
+  }
+  render();
+  setTimeout(() => setStatus('', ''), 4000);
+}
+
+async function save() {
+  if (_saving) return;
+  _saving = true;
+  setStatus('⟳ Saving to Google Sheets…', 'var(--accent)');
+  try {
+    await fetch(GS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'write', entries })
+    });
+    setStatus('✓ Saved to Google Sheets', 'var(--green)');
+  } catch(e) {
+    setStatus('⚠ Save failed — check connection', 'var(--red)');
+  }
+  _saving = false;
+  setTimeout(() => setStatus('', ''), 3000);
+}
+
+// ─── HELPERS ────────────────────────────────────────────────────────
+function statusOf(days) {
+  if(days===0)   return {cls:'critical',label:'● Out of Stock'};
+  if(days<7)     return {cls:'critical',label:'● Critical'};
+  if(days<12)    return {cls:'low',     label:'● Low'};
+  if(days<=20)   return {cls:'ok',      label:'● Good'};
+  if(days<=30)   return {cls:'watch',   label:'● Watch'};
+  return               {cls:'over',    label:days===999?'● No Sales':'● Overstock'};
+}
+function barColor(cls){
+  return {critical:'var(--red)',low:'var(--orange)',ok:'var(--green)',watch:'var(--yellow)',over:'var(--muted2)'}[cls]||'var(--muted2)';
+}
+function actionFor(days, stock, rate){
+  if(days===0)  return {txt:'Send stock immediately',col:'var(--red)'};
+  if(days<7)    return {txt:`Send ${Math.max(0,Math.round(rate*18-stock))} units today`,col:'var(--red)'};
+  if(days<12)   return {txt:`Send ${Math.max(0,Math.round(rate*18-stock))} units soon`,col:'var(--orange)'};
+  if(days<=20)  return {txt:'No action needed',col:'var(--green)'};
+  if(days<=30)  return {txt:'Price push to clear',col:'var(--yellow)'};
+  if(days===999)return {txt:'Consider recall',col:'var(--muted)'};
+  return              {txt:'Do not replenish',col:'#b07000'};
+}
+
+function getLatest() {
+  const map={};
+  entries.forEach(e=>{ if(!map[e.warehouse]||e.date>map[e.warehouse].date) map[e.warehouse]=e; });
+  return Object.values(map).sort((a,b)=>{
+    const da=(a.sold/7)>0?a.stock/(a.sold/7):999, db=(b.sold/7)>0?b.stock/(b.sold/7):999;
+    return da-db;
+  });
+}
+
+// ─── RENDER ─────────────────────────────────────────────────────────
+let cChart=null, tChart=null;
+
+function render() { renderDash(); renderHist(); }
+
+function renderDash(){
+  const latest=getLatest();
+  let crit=0,over=0,totStock=0,totSold=0,need=0;
+
+  const tbody=document.getElementById('dashBody');
+  if(!latest.length){
+    tbody.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="ico">📦</div><p>No data yet — upload your first report using the Upload tab</p></div></td></tr>`;
+  } else {
+    tbody.innerHTML=latest.map(e=>{
+      const rate=e.sold/7;
+      const days=rate>0?e.stock/rate:(e.stock>0?999:0);
+      const st=statusOf(days);
+      const ac=actionFor(days,e.stock,rate);
+      const capDays=Math.min(days,40);
+      const barW=Math.min(100,(capDays/35)*100);
+      const bc=barColor(st.cls);
+
+      if(days<7&&rate>0) crit++;
+      if(days>30) over++;
+      totStock+=e.stock; totSold+=e.sold;
+      if(days<12&&rate>0) need++;
+
+      const prev=entries.filter(x=>x.warehouse===e.warehouse&&x.date<e.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
+      let tHtml='';
+      if(prev){
+        const pr=(prev.sold/7)>0?prev.stock/(prev.sold/7):999;
+        if(days>pr+1) tHtml=`<span class="trend-up">↑</span>`;
+        else if(days<pr-1) tHtml=`<span class="trend-down">↓</span>`;
+        else tHtml=`<span class="trend-flat">→</span>`;
+      }
+
+      const shortName=e.warehouse.replace(/ - Feeder/,'').replace(/ Warehouse/,'');
+      return `<tr class="erow">
+        <td><div class="wh-name">${shortName}</div><div class="wh-sub">${e.date}${e.incoming>0?` · <span style="color:var(--accent)">📦 ${e.incoming} incoming</span>`:''}</div></td>
+        <td class="mono tr">${e.stock.toLocaleString()}</td>
+        <td class="mono tr">${e.sold}</td>
+        <td class="mono tr">${rate>0?rate.toFixed(1):'—'}</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill" style="width:${barW}%;background:${bc}"></div></div>
+            <div class="bar-val">${days===999?'∞':days===0?'0d':Math.round(days)+'d'}</div>
+            ${tHtml}
+          </div>
+        </td>
+        <td><span class="badge ${st.cls}">${st.label}</span></td>
+        <td class="tr" style="font-size:12px;font-weight:600;color:${ac.col};white-space:nowrap">${ac.txt}</td>
+      </tr>`;
+    }).join('');
+
+    // Alerts
+    const crits=latest.filter(e=>{const r=e.sold/7;return r>0&&(r>0?e.stock/r:999)<7;});
+    const overs=latest.filter(e=>{const r=e.sold/7;const d=r>0?e.stock/r:999;return d>40;});
+    const alertEl=document.getElementById('alertEl');
+    if(crits.length||overs.length){
+      alertEl.innerHTML=`<div class="alert-strip">
+        <span style="font-size:12px;font-weight:700">⚠ Alerts this week:</span>
+        ${crits.map(e=>`<span class="alert-item crit">🔴 ${e.warehouse.replace(/ - Feeder/,'').replace(/ Warehouse/,'')} — ${Math.round(e.stock/(e.sold/7))}d cover</span>`).join('')}
+        ${overs.map(e=>`<span class="alert-item warn">⚠ ${e.warehouse.replace(/ - Feeder/,'').replace(/ Warehouse/,'')} — overstock</span>`).join('')}
+      </div>`;
+    } else alertEl.innerHTML='';
+  }
+
+  document.getElementById('kTotal').textContent=latest.length;
+  document.getElementById('kCrit').textContent=crit;
+  document.getElementById('kOver').textContent=over;
+  document.getElementById('kStock').textContent=totStock.toLocaleString();
+  document.getElementById('kSold').textContent=totSold;
+  document.getElementById('kNeed').textContent=need;
+  document.getElementById('dashSub').textContent=`Latest snapshot · ${latest.length} warehouses`;
+
+  // Charts
+  const labels=latest.map(e=>e.warehouse.replace(/ - Feeder/,'').replace(/ Warehouse/,'').split(' ')[0]+'...');
+  const covers=latest.map(e=>{const r=e.sold/7;const d=r>0?e.stock/r:0;return Math.min(d,60);});
+  const coverCols=latest.map(e=>{const r=e.sold/7;const d=r>0?e.stock/r:999;return barColor(statusOf(d).cls);});
+
+  if(cChart) cChart.destroy();
+  cChart=new Chart(document.getElementById('coverChart'),{
+    type:'bar',
+    data:{labels,datasets:[{data:covers,backgroundColor:coverCols,borderRadius:4}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw===0?'No data':ctx.raw+'d cover'},backgroundColor:'#fff',borderColor:'#e2e2ea',borderWidth:1,titleColor:'#111',bodyColor:'#555',padding:10}},
+      scales:{x:{grid:{display:false},ticks:{color:'#888',font:{family:'Poppins',size:10}}},y:{grid:{color:'#f0f0f4'},ticks:{color:'#888',font:{family:'DM Mono',size:10},callback:v=>v+'d'}}}}
+  });
+
+  const weekMap={};
+  entries.forEach(e=>{weekMap[e.date]=(weekMap[e.date]||0)+e.sold;});
+  const wDates=[...new Set(entries.map(e=>e.date))].sort();
+
+  if(tChart) tChart.destroy();
+  tChart=new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{labels:wDates,datasets:[{label:'Total sold (7d)',data:wDates.map(d=>weekMap[d]),borderColor:'#2020ff',backgroundColor:'rgba(32,32,255,.06)',pointBackgroundColor:'#2020ff',pointRadius:4,borderWidth:2,fill:true,tension:.3}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{backgroundColor:'#fff',borderColor:'#e2e2ea',borderWidth:1,titleColor:'#111',bodyColor:'#555',padding:10}},
+      scales:{x:{grid:{display:false},ticks:{color:'#888',font:{family:'Poppins',size:10}}},y:{grid:{color:'#f0f0f4'},ticks:{color:'#888',font:{family:'DM Mono',size:10}}}}}
+  });
+}
+
+function renderHist(){
+  const sorted=[...entries].sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('histCount').textContent=`${sorted.length} entries across ${[...new Set(sorted.map(e=>e.date))].length} weeks`;
+  const tbody=document.getElementById('histBody');
+  if(!sorted.length){
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="ico">📋</div><p>No entries yet</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML=sorted.map((e,i)=>{
+    const rate=e.sold/7;
+    const days=rate>0?e.stock/rate:(e.stock>0?999:0);
+    const st=statusOf(days);
+    const origIdx=entries.indexOf(e);
+    return `<tr class="erow">
+      <td class="mono" style="font-size:11px">${e.date}</td>
+      <td><div style="font-size:12px;font-weight:600">${e.warehouse.replace(/ - Feeder/,'').replace(/ Warehouse/,'')}</div></td>
+      <td class="mono tr">${e.stock}</td>
+      <td class="mono tr">${e.sold}</td>
+      <td class="mono tr" style="color:${(e.incoming||0)>0?'var(--accent)':'var(--muted)'}">${e.incoming||'—'}</td>
+      <td><span class="badge ${st.cls}" style="font-size:10px">${days===999?'∞':days===0?'0d':Math.round(days)+'d'} · ${st.label}</span></td>
+      <td style="font-size:11px;color:var(--muted)">${e.notes||'—'}</td>
+      <td><button class="del-btn" onclick="delEntry(${origIdx})">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function delEntry(i){
+  if(!confirm('Delete this entry?')) return;
+  entries.splice(i,1); save().then(()=>render());
+}
+
+function clearAllData(){
+  if(!confirm('Clear ALL data and reset to seed? This cannot be undone.')) return;
+  entries=[...SEED]; save().then(()=>render());
+}
+
+function showTab(name){
+  ['dashboard','upload','history','inventory','storage','guide'].forEach(t=>{
+    document.getElementById(`pane-${t}`).style.display=t===name?'':'none';
+    document.getElementById(`tab-${t}`).classList.toggle('active',t===name);
+  });
+  if(name==='storage') renderStorage();
+  if(name==='inventory') renderInventory();
+}
+
+function exportCSV(){
+  const headers=['Date','Warehouse','Stock','Sold 7d','Incoming','Daily Rate','Days Cover','Notes'];
+  const rows=[...entries].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{
+    const rate=e.sold/7;
+    const days=rate>0?e.stock/rate:(e.stock>0?999:0);
+    return [e.date,e.warehouse,e.stock,e.sold,e.incoming||0,rate.toFixed(1),days===999?'∞':Math.round(days),e.notes||''];
+  });
+  const csv=[headers,...rows].map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`SNKFY_Tracker_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+}
+
+// ─── STORAGE COST DATA & LOGIC ──────────────────────────────────────
+const STOR_KEY = 'snkfy_storage_v1';
+let storEntries = [];
+const STOR_SEED = [
+  {date:'2026-01-15',ageing:5511.25,s030:5086,  s3160:258.75,s60:166.50,inward:1200, payout:80450 },
+  {date:'2026-01-31',ageing:8669.25,s030:8015,  s3160:471.25,s60:183.00,inward:3550, payout:130931},
+  {date:'2026-02-15',ageing:9271.25,s030:9104,  s3160:146.25,s60:21.00, inward:5570, payout:114307},
+  {date:'2026-02-28',ageing:9300,   s030:9100,  s3160:180,   s60:20,    inward:3870, payout:118947},
+];
+function loadStor(){try{const r=localStorage.getItem(STOR_KEY);storEntries=r?JSON.parse(r):[...STOR_SEED];saveStor();}catch(e){storEntries=[...STOR_SEED];}}
+function saveStor(){try{localStorage.setItem(STOR_KEY,JSON.stringify(storEntries));}catch(e){}}
+
+let storTChart=null,storSChart=null;
+
+function renderStorage(){
+  const cycleDays=parseInt(document.getElementById('cycleDays')?.value||15);
+  const latest=getLatest();
+  let totStock=0,totCost=0;
+  const whRows=latest.map(e=>{
+    const rate=e.sold/7;
+    const days=rate>0?e.stock/rate:(e.stock>0?999:0);
+    const freshDays=Math.min(cycleDays,30),midDays=Math.max(0,cycleDays-30);
+    const totalCost=e.stock*1.00*freshDays+e.stock*1.25*midDays;
+    const cpud=totalCost/(e.stock*cycleDays||1);
+    totStock+=e.stock;totCost+=totalCost;
+    let risk,riskCls;
+    if(days>60){risk='🔴 Will hit 60d+';riskCls='var(--red)';}
+    else if(days>30){risk='🟡 Will hit 31–60d';riskCls='var(--yellow)';}
+    else if(days>20){risk='⚠ Watch closely';riskCls='var(--orange)';}
+    else{risk='✓ Safe';riskCls='var(--green)';}
+    return{wh:e.warehouse,stock:e.stock,days,freshDays,midDays,totalCost,cpud,risk,riskCls};
+  });
+
+  const tbody=document.getElementById('storWhBody');
+  if(!tbody)return;
+  tbody.innerHTML=whRows.map(r=>{
+    const sn=r.wh.replace(/ - Feeder/,'').replace(/ Warehouse/,'');
+    return`<tr class="erow">
+      <td><div class="wh-name">${sn}</div></td>
+      <td class="mono tr">${r.stock.toLocaleString()}</td>
+      <td class="mono tr">${r.days===999?'∞':r.days===0?'—':Math.round(r.days)+'d'}</td>
+      <td class="mono tr">${r.freshDays}d</td>
+      <td class="mono tr" style="color:${r.midDays>0?'var(--orange)':'var(--muted)'}">${r.midDays>0?r.midDays+'d':'—'}</td>
+      <td class="mono tr" style="font-weight:600">₹${Math.round(r.totalCost).toLocaleString()}</td>
+      <td class="mono tr">₹${r.cpud.toFixed(2)}</td>
+      <td style="font-size:12px;font-weight:600;color:${r.riskCls}">${r.risk}</td>
+    </tr>`;
+  }).join('');
+  const wFoot=document.getElementById('storWhFoot');
+  if(wFoot)wFoot.innerHTML=`<tr><td style="padding:12px 16px;font-size:12px">Total</td><td class="mono tr" style="padding:12px 16px">${totStock.toLocaleString()}</td><td colspan="3" style="padding:12px 16px"></td><td class="mono tr" style="padding:12px 16px;color:var(--red)">₹${Math.round(totCost).toLocaleString()}</td><td colspan="2" style="padding:12px 16px;font-size:11px;color:var(--muted)">for ${cycleDays}-day cycle</td></tr>`;
+
+  // Historical
+  const hb=document.getElementById('storHistBody');
+  if(!hb)return;
+  let gA=0,gI=0,g030=0,g3160=0,g60=0;
+  hb.innerHTML=storEntries.map((e,i)=>{
+    const total=e.ageing+e.inward;
+    const pct=e.payout?((total/e.payout)*100).toFixed(1)+'%':'—';
+    const prev=storEntries[i-1];
+    let trend='';
+    if(prev){const pt=prev.ageing+prev.inward;trend=total>pt?`<span style="color:var(--red);font-size:11px;font-weight:700">↑${Math.round(((total-pt)/pt)*100)}%</span>`:`<span style="color:var(--green);font-size:11px;font-weight:700">↓${Math.round(((pt-total)/pt)*100)}%</span>`;}
+    gA+=e.ageing;gI+=e.inward;g030+=e.s030;g3160+=e.s3160;g60+=e.s60;
+    return`<tr class="erow">
+      <td style="font-size:12px;font-weight:600">${e.date}</td>
+      <td class="mono tr">₹${e.ageing.toLocaleString()}</td>
+      <td class="mono tr" style="color:var(--green)">₹${e.s030.toLocaleString()}</td>
+      <td class="mono tr" style="color:${e.s3160>200?'var(--orange)':'var(--muted)'}">₹${e.s3160.toLocaleString()}</td>
+      <td class="mono tr" style="color:${e.s60>100?'var(--red)':'var(--muted)'}">₹${e.s60.toLocaleString()}</td>
+      <td class="mono tr">₹${e.inward.toLocaleString()}</td>
+      <td class="mono tr" style="font-weight:700">₹${total.toLocaleString()}</td>
+      <td class="mono tr" style="color:${parseFloat(pct)>12?'var(--red)':parseFloat(pct)>8?'var(--orange)':'var(--green)'}">${pct}</td>
+      <td>${trend}</td>
+    </tr>`;
+  }).join('');
+  const hf=document.getElementById('storHistFoot');
+  if(hf)hf.innerHTML=`<tr><td style="padding:12px 16px;font-size:12px">Total</td><td class="mono tr" style="padding:12px 16px">₹${gA.toLocaleString()}</td><td class="mono tr" style="padding:12px 16px;color:var(--green)">₹${g030.toLocaleString()}</td><td class="mono tr" style="padding:12px 16px;color:var(--orange)">₹${g3160.toLocaleString()}</td><td class="mono tr" style="padding:12px 16px;color:var(--red)">₹${g60.toLocaleString()}</td><td class="mono tr" style="padding:12px 16px">₹${gI.toLocaleString()}</td><td class="mono tr" style="padding:12px 16px">₹${(gA+gI).toLocaleString()}</td><td colspan="2" style="padding:12px 16px;font-size:11px;color:var(--muted)">Jan–Feb 2026</td></tr>`;
+
+  // KPIs
+  document.getElementById('skCycle').textContent=`₹${Math.round(totCost).toLocaleString()}`;
+  document.getElementById('skFresh').textContent=totStock;
+  document.getElementById('skMid').textContent=whRows.filter(r=>r.days>30).reduce((a,r)=>a+r.stock,0);
+  document.getElementById('skOld').textContent=whRows.filter(r=>r.days>60).reduce((a,r)=>a+r.stock,0);
+  document.getElementById('skProj').textContent=`₹${Math.round(totStock*15).toLocaleString()}`;
+  const optStock=whRows.reduce((a,r)=>{const rate=(latest.find(e=>e.warehouse===r.wh)||{}).sold/7||0;return a+Math.round(rate*15);},0);
+  document.getElementById('skSave').textContent=`₹${Math.max(0,Math.round((totStock-optStock)*15)).toLocaleString()}`;
+
+  // Charts
+  const dates=storEntries.map(e=>e.date);
+  if(storTChart)storTChart.destroy();
+  storTChart=new Chart(document.getElementById('storTrendChart'),{type:'bar',data:{labels:dates,datasets:[{label:'Ageing (₹)',data:storEntries.map(e=>e.ageing),backgroundColor:'rgba(224,112,32,.7)',stack:'a'},{label:'Inwarding (₹)',data:storEntries.map(e=>e.inward),backgroundColor:'rgba(26,158,92,.7)',stack:'a'}]},options:{responsive:true,plugins:{legend:{display:true,labels:{color:'#888',font:{family:'Poppins',size:10},boxWidth:10}},tooltip:{backgroundColor:'#fff',borderColor:'#e2e2ea',borderWidth:1,titleColor:'#111',bodyColor:'#555',padding:10}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#888',font:{family:'Poppins',size:10}}},y:{stacked:true,grid:{color:'#f0f0f4'},ticks:{color:'#888',font:{family:'DM Mono',size:10},callback:v=>'₹'+v}}}}});
+  if(storSChart)storSChart.destroy();
+  storSChart=new Chart(document.getElementById('storSlabChart'),{type:'bar',data:{labels:dates,datasets:[{label:'0–30d (₹1/day)',data:storEntries.map(e=>e.s030),backgroundColor:'rgba(26,158,92,.7)',stack:'b'},{label:'31–60d (₹1.25)',data:storEntries.map(e=>e.s3160),backgroundColor:'rgba(200,160,0,.7)',stack:'b'},{label:'60d+ (₹1.50)',data:storEntries.map(e=>e.s60),backgroundColor:'rgba(224,48,48,.7)',stack:'b'}]},options:{responsive:true,plugins:{legend:{display:true,labels:{color:'#888',font:{family:'Poppins',size:10},boxWidth:10}},tooltip:{backgroundColor:'#fff',borderColor:'#e2e2ea',borderWidth:1,titleColor:'#111',bodyColor:'#555',padding:10}},scales:{x:{stacked:true,grid:{display:false},ticks:{color:'#888',font:{family:'Poppins',size:10}}},y:{stacked:true,grid:{color:'#f0f0f4'},ticks:{color:'#888',font:{family:'DM Mono',size:10},callback:v=>'₹'+v}}}}});
+}
+
+function saveStorEntry(){
+  const date=document.getElementById('sf_date').value;
+  const ageing=parseFloat(document.getElementById('sf_ageing').value)||0;
+  const s030=parseFloat(document.getElementById('sf_s030').value)||0;
+  const s3160=parseFloat(document.getElementById('sf_s3160').value)||0;
+  const s60=parseFloat(document.getElementById('sf_s60').value)||0;
+  const inward=parseFloat(document.getElementById('sf_inward').value)||0;
+  const payout=parseFloat(document.getElementById('sf_payout').value)||0;
+  if(!date||!ageing){alert('Date and Ageing Charge are required');return;}
+  storEntries.push({date,ageing,s030,s3160,s60,inward,payout});
+  storEntries.sort((a,b)=>a.date.localeCompare(b.date));
+  saveStor();renderStorage();
+  const msg=document.getElementById('sf_msg');
+  msg.textContent='✓ Saved!';msg.style.opacity='1';
+  setTimeout(()=>msg.style.opacity='0',2000);
+  ['sf_date','sf_ageing','sf_s030','sf_s3160','sf_s60','sf_inward','sf_payout'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ─── INVENTORY TRACKER ───────────────────────────────────────────────
+const INV_KEY  = 'snkfy_inv_v1';
+const COMP_KEY = 'snkfy_comp_v1';
+
+// Component definitions — per your product breakdown
+const COMPONENTS = [
+  { id:'bottle',  name:'Foam Cleaner Bottle', perKit:1, supplier:'Delhi',   leadDays:7, orderQty:1000, color:'#2020ff' },
+  { id:'detergent',name:'Detergent (foam)',   perKit:1, supplier:'Amazon',  leadDays:2, orderQty:500,  color:'#1a9e5c' },
+  { id:'brush',   name:'Brush',               perKit:1, supplier:'Agra',    leadDays:7, orderQty:1000, color:'#e07020' },
+  { id:'wipes',   name:'Sneaker Wipes',       perKit:3, supplier:'Supplier',leadDays:8, orderQty:3000, color:'#e03030' },
+  { id:'ziplock', name:'Ziplock Bag',         perKit:1, supplier:'Delhi',   leadDays:5, orderQty:2000, color:'#888' },
+];
+
+let invSnaps  = [];   // [{date, home, assemble, notes}]
+let compStock = {};   // {bottle:X, detergent:X, brush:X, wipes:X, ziplock:X}
+let invLogs   = [];   // order/assembly log entries
+let invChart  = null;
+
+function loadInv() {
+  try {
+    const a = localStorage.getItem(INV_KEY);
+    const b = localStorage.getItem(COMP_KEY);
+    invSnaps  = a ? JSON.parse(a) : [{ date:'2026-03-01', home:600, assemble:500, notes:'Opening balance' }];
+    const cd  = b ? JSON.parse(b) : {};
+    compStock = {
+      bottle:   cd.bottle   ?? 500,
+      detergent:cd.detergent?? 500,
+      brush:    cd.brush    ?? 500,
+      wipes:    cd.wipes    ?? 1500,
+      ziplock:  cd.ziplock  ?? 500,
+    };
+    saveInv();
+  } catch(e) {
+    invSnaps  = [{ date:'2026-03-01', home:600, assemble:500, notes:'Opening balance' }];
+    compStock = { bottle:500, detergent:500, brush:500, wipes:1500, ziplock:500 };
+  }
+}
+
+function saveInv() {
+  try {
+    localStorage.setItem(INV_KEY,  JSON.stringify(invSnaps));
+    localStorage.setItem(COMP_KEY, JSON.stringify(compStock));
+  } catch(e) {}
+}
+
+function getLatestInvSnap() {
+  return invSnaps.length ? [...invSnaps].sort((a,b)=>b.date.localeCompare(a.date))[0]
+                         : { date:'2026-03-01', home:600, assemble:500, notes:'' };
+}
+
+function getDailyRateFromEntries() {
+  const latest = getLatest();
+  if (!latest.length) return 41;
+  return latest.reduce((a,e)=>a+e.sold,0)/7;
+}
+
+function canAssembleFromComponents() {
+  // How many kits can we make with current component stock
+  return Math.min(
+    Math.floor(compStock.bottle   / 1),
+    Math.floor(compStock.detergent/ 1),
+    Math.floor(compStock.brush    / 1),
+    Math.floor(compStock.wipes    / 3),
+    Math.floor(compStock.ziplock  / 1),
+  );
+}
+
+function renderInventory() {
+  const snap     = getLatestInvSnap();
+  const homeStock= snap.home;
+  const rate     = getDailyRateFromEntries();
+  const homeDays = rate > 0 ? homeStock / rate : 999;
+  const canAssem = canAssembleFromComponents();
+  const blinkitTotal = getLatest().reduce((a,e)=>a+e.stock,0);
+  const pipeline = homeStock + blinkitTotal;
+
+  // Reorder point = driven by longest lead component (wipes = 8d)
+  const maxLead  = Math.max(...COMPONENTS.map(c=>c.leadDays));
+  const reorderPt= Math.ceil(maxLead * rate);
+  const daysToReorder = Math.max(0, (homeStock - reorderPt) / rate);
+  const mustOrderBy = new Date();
+  mustOrderBy.setDate(mustOrderBy.getDate() + Math.floor(daysToReorder));
+
+  // KPIs
+  document.getElementById('ik_home').textContent   = homeStock.toLocaleString();
+  document.getElementById('ik_days').textContent   = homeDays > 99 ? '∞' : Math.round(homeDays)+'d';
+  document.getElementById('ik_assemble').textContent = canAssem.toLocaleString();
+  document.getElementById('ik_rate').textContent   = rate.toFixed(1);
+  document.getElementById('ik_pipeline').textContent= pipeline.toLocaleString();
+
+  const reorderEl = document.getElementById('ik_reorder');
+  reorderEl.textContent = daysToReorder < 1 ? 'NOW' : Math.round(daysToReorder)+'d';
+
+  const daysCard = document.getElementById('ik_days_card');
+  const reorderCard = document.getElementById('ik_reorder_card');
+  daysCard.style.borderTop   = `3px solid ${homeDays<10?'var(--red)':homeDays<20?'var(--orange)':'var(--green)'}`;
+  reorderCard.style.borderTop= `3px solid ${daysToReorder<2?'var(--red)':daysToReorder<5?'var(--orange)':'var(--green)'}`;
+  reorderEl.style.color      = daysToReorder<2?'var(--red)':daysToReorder<5?'var(--orange)':'var(--text)';
+
+  // Alert
+  const alertEl = document.getElementById('invAlertEl');
+  if (daysToReorder < 2) {
+    alertEl.innerHTML = `<div class="alert-strip" style="border-color:#ffaaaa;background:#fff5f5">
+      <span style="font-size:13px;font-weight:700;color:var(--red)">🚨 Order components NOW</span>
+      <span style="font-size:12px;color:var(--red)">Home stock (${homeStock} units) has crossed the reorder point (${reorderPt} units). Sneaker wipes take 8 days — if you don't order today you will run out of finished kits.</span>
+    </div>`;
+  } else if (daysToReorder < 5) {
+    alertEl.innerHTML = `<div class="alert-strip">
+      <span style="font-size:13px;font-weight:700;color:var(--orange)">⚠ Order components within ${Math.round(daysToReorder)} days</span>
+      <span style="font-size:12px">Home stock will hit reorder point (~${reorderPt} units) by ${mustOrderBy.toLocaleDateString('en-IN',{day:'numeric',month:'short'})}. Place orders for all components then.</span>
+    </div>`;
+  } else {
+    alertEl.innerHTML = `<div style="background:#f0fdf6;border:1px solid #b0e8cc;border-radius:var(--radius);padding:12px 18px;font-size:12px;font-weight:500;color:var(--green)">
+      ✓ Stock levels healthy — next component order needed in ~${Math.round(daysToReorder)} days (around ${mustOrderBy.toLocaleDateString('en-IN',{day:'numeric',month:'short'})})
+    </div>`;
+  }
+
+  // Component table
+  document.getElementById('compRateLabel').textContent = rate.toFixed(1);
+  const tbody = document.getElementById('compBody');
+  tbody.innerHTML = COMPONENTS.map(c => {
+    const reorderStockPt = Math.ceil(c.leadDays * rate); // home stock level at which to order THIS component
+    const compKitEquiv   = Math.floor(compStock[c.id] / c.perKit); // how many kits this component can support
+    const daysComp       = rate > 0 ? compKitEquiv / rate : 999;
+    const daysUntil      = Math.max(0, (homeStock - reorderStockPt) / rate);
+    const orderDate      = new Date(); orderDate.setDate(orderDate.getDate() + Math.floor(daysUntil));
+
+    let statusCls, statusTxt;
+    if (daysUntil < 1)      { statusCls='critical'; statusTxt='🔴 Order Today'; }
+    else if (daysUntil < 4) { statusCls='low';      statusTxt=`🟡 Order by ${orderDate.toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`; }
+    else                    { statusCls='ok';        statusTxt=`✓ Order by ${orderDate.toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`; }
+
+    return `<tr class="erow">
+      <td><div class="wh-name" style="color:${c.color}">${c.name}</div></td>
+      <td class="mono" style="text-align:center">${c.perKit}× per kit</td>
+      <td style="font-size:12px">${c.supplier}</td>
+      <td class="mono tr">${c.leadDays}d</td>
+      <td class="mono tr">${c.orderQty.toLocaleString()}</td>
+      <td class="mono tr" style="font-weight:600">${reorderStockPt} kits left</td>
+      <td class="mono tr">
+        <div>${compStock[c.id].toLocaleString()} units</div>
+        <div style="font-size:10px;color:var(--muted)">(~${compKitEquiv} kits)</div>
+      </td>
+      <td class="mono tr" style="color:${daysUntil<1?'var(--red)':daysUntil<4?'var(--orange)':'var(--muted)'}">
+        ${daysUntil<1?'NOW':Math.round(daysUntil)+'d'}
+      </td>
+      <td><span class="badge ${statusCls}">${statusTxt}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Component update grid
+  const grid = document.getElementById('compUpdateGrid');
+  grid.innerHTML = COMPONENTS.map(c => `
+    <div class="field">
+      <label style="color:${c.color}">${c.name}</label>
+      <input type="number" min="0" id="cu_${c.id}" value="${compStock[c.id]}"
+        style="font-family:var(--mono);width:140px">
+      <span style="font-size:10px;color:var(--muted);margin-top:2px">Current: ${compStock[c.id].toLocaleString()} | ${c.leadDays}d lead from ${c.supplier}</span>
+    </div>
+  `).join('');
+
+  // Timeline chart
+  const days = 30;
+  const labels = [], homeData = [], reorderLine = [];
+  let proj = homeStock;
+  for (let d = 0; d <= days; d++) {
+    const dt = new Date(); dt.setDate(dt.getDate() + d);
+    labels.push(dt.toLocaleDateString('en-IN',{day:'numeric',month:'short'}));
+    homeData.push(Math.max(0, Math.round(proj - rate * d)));
+    reorderLine.push(reorderPt);
+  }
+
+  // Key events on timeline
+  const eventsEl = document.getElementById('timelineEvents');
+  const events = COMPONENTS.map(c => {
+    const rp = Math.ceil(c.leadDays * rate);
+    const d  = Math.max(0, (homeStock - rp) / rate);
+    const dt = new Date(); dt.setDate(dt.getDate() + Math.round(d));
+    return { comp: c.name, days: d, date: dt, color: c.color };
+  }).sort((a,b)=>a.days-b.days);
+
+  eventsEl.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px">Key Dates</div>`
+    + events.map(e => `
+    <div style="display:flex;gap:12px;align-items:center;font-size:12px">
+      <div style="width:8px;height:8px;border-radius:50%;background:${e.color};flex-shrink:0"></div>
+      <strong style="color:${e.color};min-width:160px">${e.comp}</strong>
+      <span style="color:var(--muted)">Order by</span>
+      <strong>${e.date.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</strong>
+      <span style="color:var(--muted)">(${e.days<1?'today':Math.round(e.days)+'d from now'})</span>
+    </div>`).join('');
+
+  if (invChart) invChart.destroy();
+  invChart = new Chart(document.getElementById('invTimelineChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Projected Home Stock',
+          data: homeData,
+          borderColor: '#2020ff', backgroundColor: 'rgba(32,32,255,.07)',
+          pointRadius: 0, borderWidth: 2.5, fill: true, tension: 0.1,
+        },
+        {
+          label: `Reorder Point (${reorderPt} units)`,
+          data: reorderLine,
+          borderColor: '#e03030', borderDash: [6,4], borderWidth: 1.5,
+          pointRadius: 0, fill: false,
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, labels: { color:'#888', font:{family:'Poppins',size:11}, boxWidth:12 }},
+        tooltip: { backgroundColor:'#fff', borderColor:'#e2e2ea', borderWidth:1, titleColor:'#111', bodyColor:'#555', padding:10 },
+      },
+      scales: {
+        x: { grid:{display:false}, ticks:{color:'#888',font:{family:'Poppins',size:10},maxRotation:0,maxTicksLimit:8} },
+        y: { grid:{color:'#f0f0f4'}, ticks:{color:'#888',font:{family:'DM Mono',size:10}},
+             min: 0 }
+      }
+    }
+  });
+
+  // History log
+  renderInvHist();
+}
+
+function saveInvSnap() {
+  const home     = parseInt(document.getElementById('inv_home').value);
+  const assemble = parseInt(document.getElementById('inv_assemble').value) || 0;
+  const date     = document.getElementById('inv_date').value || new Date().toISOString().split('T')[0];
+  const notes    = document.getElementById('inv_notes').value.trim();
+  if (isNaN(home)) { alert('Enter home stock units'); return; }
+  invSnaps.push({ date, home, assemble, notes });
+  invLogs.push({ date, type:'Snapshot', detail:`Home: ${home} kits, Can assemble: ${assemble}`, homeAfter: home, notes });
+  saveInv(); renderInventory();
+  const msg = document.getElementById('inv_msg');
+  msg.style.opacity='1'; setTimeout(()=>msg.style.opacity='0',2000);
+  ['inv_home','inv_assemble','inv_notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('inv_date').value = new Date().toISOString().split('T')[0];
+}
+
+function saveCompStock() {
+  COMPONENTS.forEach(c => {
+    const val = parseInt(document.getElementById(`cu_${c.id}`)?.value);
+    if (!isNaN(val)) compStock[c.id] = val;
+  });
+  const snap = getLatestInvSnap();
+  invLogs.push({
+    date: new Date().toISOString().split('T')[0],
+    type: 'Component Update',
+    detail: COMPONENTS.map(c=>`${c.name}: ${compStock[c.id]}`).join(' | '),
+    homeAfter: snap.home,
+    notes: ''
+  });
+  saveInv(); renderInventory();
+  const msg = document.getElementById('comp_msg');
+  msg.style.opacity='1'; setTimeout(()=>msg.style.opacity='0',2000);
+}
+
+function renderInvHist() {
+  const all = [...invLogs].sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('invHistCount').textContent = `${all.length} entries`;
+  const tbody = document.getElementById('invHistBody');
+  if (!all.length) {
+    tbody.innerHTML=`<tr><td colspan="6"><div class="empty"><div class="ico">📋</div><p>No log entries yet</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = all.map((e,i) => `<tr class="erow">
+    <td class="mono" style="font-size:11px">${e.date}</td>
+    <td><span class="badge ${e.type==='Snapshot'?'ok':e.type==='Component Update'?'watch':'low'}" style="font-size:10px">${e.type}</span></td>
+    <td style="font-size:11px;color:var(--muted);max-width:300px">${e.detail}</td>
+    <td class="mono tr">${e.homeAfter.toLocaleString()}</td>
+    <td style="font-size:11px;color:var(--muted)">${e.notes||'—'}</td>
+    <td><button class="del-btn" onclick="delInvLog(${invLogs.length-1-i})">✕</button></td>
+  </tr>`).join('');
+}
+
+function delInvLog(i) {
+  if(!confirm('Delete?')) return;
+  invLogs.splice(i,1); renderInventory();
+}
+
+// ─── INIT
+document.getElementById('weekDate').value=new Date().toISOString().split('T')[0];
+document.getElementById('inv_date').value=new Date().toISOString().split('T')[0];
+loadStor(); loadInv();
+load(); // async — fetches from Google Sheets then renders
+</script>
+</body>
+</html>
